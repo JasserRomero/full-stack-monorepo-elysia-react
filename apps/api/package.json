@@ -9,10 +9,10 @@
     "start": "bun run dist/index.js",
     "typecheck": "tsc --noEmit"
   },
-  "devDependencies": {
-    "@repo/ts-config": "workspace:*"
-  },
   "dependencies": {
     "elysia": "1.4.29"
+  },
+  "devDependencies": {
+    "@repo/ts-config": "workspace:*"
   }
 }

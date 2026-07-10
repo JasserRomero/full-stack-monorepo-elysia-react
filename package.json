@@ -2,11 +2,11 @@
   "name": "full-stack-monorepo-elysia-react",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
+  "type": "module",
   "scripts": {
     "dev": "moon run :dev",
     "build": "moon run :build",
