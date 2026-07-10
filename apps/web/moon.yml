@@ -1,0 +1,25 @@
+language: typescript
+layer: application
+stack: frontend
+
+tasks:
+  dev:
+    command: vite dev
+    preset: server
+
+  build:
+    command: vite build
+    inputs:
+      - src/**/*
+      - index.html
+      - vite.config.ts
+      - tsconfig.json
+    outputs:
+      - dist
+
+  typecheck:
+    command: tsc --noEmit
+    inputs:
+      - src/**/*
+      - vite.config.ts
+      - tsconfig.json

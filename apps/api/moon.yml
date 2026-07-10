@@ -1,0 +1,22 @@
+language: typescript
+layer: application
+stack: backend
+
+tasks:
+  dev:
+    command: bun run --watch src/index.ts
+    preset: server
+
+  build:
+    command: bun build src/index.ts --target bun --outdir dist
+    inputs:
+      - src/**/*
+      - tsconfig.json
+    outputs:
+      - dist
+
+  typecheck:
+    command: tsc --noEmit
+    inputs:
+      - src/**/*
+      - tsconfig.json

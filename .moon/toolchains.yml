@@ -1,0 +1,12 @@
+# https://moonrepo.dev/docs/config/toolchain
+$schema: "./cache/schemas/toolchains.json"
+
+# Use the Bun already installed on the system (pin a `version` here
+# to have moon/proto download and manage it instead).
+bun: {}
+
+javascript:
+  packageManager: "bun"
+  # Keep package.json workspace deps in sync with the moon project graph.
+  syncProjectWorkspaceDependencies: true
+  dependencyVersionFormat: "workspace"

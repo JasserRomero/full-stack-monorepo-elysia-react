@@ -1,0 +1,11 @@
+# https://moonrepo.dev/docs/config/workspace
+$schema: "./cache/schemas/workspace.json"
+
+# All projects in the workspace, matched by glob.
+projects:
+  - "apps/*"
+  - "packages/*"
+
+vcs:
+  defaultBranch: "master"
+  provider: "github"
