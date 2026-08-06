@@ -2,96 +2,77 @@
 
 > Documentación en español: [README_ES.md](./README_ES.md)
 
-**AI-provider-agnostic** full-stack monorepo template: works the same with Claude Code, Cursor, Codex or Copilot via [`AGENTS.md`](AGENTS.md). It is a starting point, not a final app: the infrastructure comes solved (Elysia ↔ React with end-to-end typing, moon, Docker, Postgres) and everything that depends on each project's domain is left as a placeholder.
+**AI-provider-agnostic** full-stack monorepo template: the infrastructure comes solved, the domain code stays out (placeholders with `.gitkeep`). Works the same with Claude Code, Cursor, Codex or Copilot via [`AGENTS.md`](AGENTS.md).
 
 Stack: [Bun](https://bun.sh) · [moon v2](https://moonrepo.dev) · [Elysia](https://elysiajs.com) + [Eden Treaty](https://elysiajs.com/eden/overview) · React 19 + Vite · TanStack Router/Query · Tailwind CSS 4 + [animate-ui](https://animate-ui.com) · Docker + PostgreSQL 18.
 
 ## Structure
 
-| Folder               | What it is                                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`           | Frontend: React + Vite + TanStack Router/Query + Tailwind, Eden Treaty client in `src/lib/api.ts`                               |
-| `apps/api`           | Backend: Elysia on Bun; `src/app.ts` defines the app and exports the `App` type (the Eden contract)                             |
-| `packages/config`    | Shared config: TypeScript presets and oxlint/oxfmt                                                                              |
-| `packages/contracts` | _Placeholder_ (`.gitkeep`): shared front↔back TypeBox schemas                                                                   |
-| `packages/ui`        | _Placeholder_ (`.gitkeep`): shared design system (animate-ui components)                                                        |
-| `tools/docker`       | docker-compose (Postgres 18), `.env.example`, moon↔Docker guide; `postgres/init/` is a _placeholder_ for initial `.sql` scripts |
-| `tools/scripts`      | Repo utilities (`link-skills.sh`)                                                                                               |
-| `organized-skills`   | Agent skills grouped by domain; `backend/`, `frontend/` and `shared/` are _placeholders_                                        |
-| `.agents`            | Team conventions + flat symlinks to the skills                                                                                  |
-| `.moon`              | moon v2 workspace (`workspace.yml`, `toolchains.yml`, inherited tasks in `tasks/`)                                              |
+| Folder               | What it is                                                            |
+| -------------------- | --------------------------------------------------------------------- |
+| `apps/web`           | React frontend; Eden Treaty client in `src/lib/api.ts`                |
+| `apps/api`           | Elysia backend; `src/app.ts` exports the `App` type (Eden contract)   |
+| `packages/config`    | Shared TypeScript presets + oxlint/oxfmt config                       |
+| `packages/contracts` | _Placeholder_: shared front↔back TypeBox schemas                      |
+| `packages/ui`        | _Placeholder_: shared design system (animate-ui)                      |
+| `tools/docker`       | Postgres 18 compose, `.env.example`, Dockerfiles guide                |
+| `tools/scripts`      | `link-skills.sh` (skill symlinks + provider adapters)                 |
+| `organized-skills`   | Agent skills by domain (`backend`/`frontend`/`shared` = placeholders) |
+| `.agents`            | Team conventions + flat skill symlinks (committed)                    |
+| `.moon`              | moon v2 workspace + inherited tasks                                   |
 
-## Local environment
+## Quick start
 
 ```bash
-bun install                                              # whole workspace
-cp tools/docker/.env.example tools/docker/.env           # Postgres credentials
+bun install
+./tools/scripts/link-skills.sh claude                    # or: cursor, copilot
+cp tools/docker/.env.example tools/docker/.env
 docker compose -f tools/docker/docker-compose.yml up -d  # PostgreSQL 18
-moon run :dev                                            # api on :3000, web on :5173
+moon run :dev                                            # api :3000, web :5173
 ```
 
-The web app proxies `/api/*` → `:3000`; the Eden Treaty client (`apps/web/src/lib/api.ts`) goes through that proxy, so there is no CORS in dev. Full verification: `moon check --all`.
+Verify with `moon check --all`; lint/format with `bun run lint` / `bun run format:check` (formatter ignores live in `.oxfmtignore` — the `ignorePatterns` key inside `oxfmt.json` has no effect in oxfmt).
 
 ## End-to-end typing (Eden Treaty)
 
-`apps/api/src/app.ts` defines the routes and exports `type App` (without `.listen()`, so importing it never boots a server). The web app consumes it type-only:
+`apps/api/src/app.ts` exports `type App` without calling `.listen()`, so importing it never boots a server. The web consumes it type-only:
 
 ```ts
 import { treaty } from "@elysiajs/eden";
 import type { App } from "api/app";
 
-export const api = treaty<App>(`${window.location.origin}/api`);
+export const api = treaty<App>(import.meta.env.VITE_API_URL ?? `${window.location.origin}/api`);
 ```
 
-Any route change in the API is reflected in the client type: if `moon run web:typecheck` breaks after touching the API, that change is breaking.
+Any API route change updates the client type — if `moon run web:typecheck` breaks after touching the API, the change is breaking. In dev, `/api/*` goes through the Vite proxy (no CORS); in production, route `/api/*` at your reverse proxy/ingress, or build with `VITE_API_URL` and enable CORS on the API.
 
-## AGENTS.md + skills
+## Agents & skills
 
-- [`AGENTS.md`](AGENTS.md) (root) is the single source of agent rules. Each app has its own `AGENTS.md` with specific rules.
-- Skills live in `organized-skills/<domain>/<skill>/SKILL.md` (source of truth, grouped for humans) and are exposed flat in `.agents/skills/` (symlinks into `organized-skills/`, committed), because most tools only scan the first level. The layer is generated by `tools/scripts/link-skills.sh` — **never edit it by hand**.
-- **Windows note**: the symlinks require `git config core.symlinks true` and symlink permissions (Developer Mode or admin) for the checkout to work.
-- **To add a domain skill** when using this template for a real project: create `organized-skills/backend/my-skill/SKILL.md` (or the domain that fits) and run `tools/scripts/link-skills.sh` — the script is idempotent.
-
-## Working with your AI provider
-
-The repo only commits what is provider-agnostic (`AGENTS.md`, `.agents/`, `organized-skills/`). Everything a specific AI provider needs is **generated locally and gitignored** — after cloning, run the script for your provider:
+The repo only commits what is provider-agnostic. [`AGENTS.md`](AGENTS.md) (root + one per app) is the single source of agent rules; the `CLAUDE.md` symlink is committed because Claude Code doesn't read `AGENTS.md` natively. Everything else a provider needs is generated locally and gitignored:
 
 ```bash
-./tools/scripts/link-skills.sh claude    # or: cursor, copilot
-./tools/scripts/link-skills.sh clean     # remove all generated adapters
+./tools/scripts/link-skills.sh claude|cursor|copilot   # generate your provider's adapters
+./tools/scripts/link-skills.sh clean                   # remove them
 ```
 
-| Provider  | Generates                                             | Note                                                                                     |
-| --------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `claude`  | `.claude/skills/` (symlinks) + `CLAUDE.md` if missing | `CLAUDE.md` ships committed: Claude Code does **not** read `AGENTS.md` natively          |
-| `cursor`  | `.cursorrules` → `AGENTS.md`                          | Optional legacy fallback — modern Cursor (≥0.48) reads `AGENTS.md` natively in all modes |
-| `copilot` | `.github/copilot-instructions.md` → `../AGENTS.md`    | Optional fallback — Copilot coding agent and VS Code read `AGENTS.md` natively           |
+Skills live in `organized-skills/<domain>/<skill>/SKILL.md` (source of truth); `.agents/skills/` is a generated flat symlink layer — never edit it by hand, rerun the script after adding a skill. Windows: symlinks require `git config core.symlinks true` and symlink permissions.
 
-The exception to the rule: the `CLAUDE.md` symlink **is** committed, because Claude Code is the only major tool that still doesn't read `AGENTS.md` natively (the symlink is Anthropic's officially documented workaround). If that changes, delete it and let `link-skills.sh claude` handle the fallback.
+## Dependency policy
 
-## `minimumReleaseAge` policy
+`bunfig.toml` only installs versions published **at least 3 days ago** (supply-chain protection). If an install fails because of this, wait — don't lower the value. `minimumReleaseAgeExcludes` is the team's conscious exception list.
 
-`bunfig.toml` only allows installing versions published **at least 3 days ago**. This is supply-chain attack protection: compromised packages are usually detected and pulled within the first hours. If an install fails because of this, the correct response is to wait — not to lower the value. `minimumReleaseAgeExcludes` is the team's conscious exception list; review it critically before adding anything.
+## First steps after cloning
 
-## First steps after cloning the template
+1. Generate your provider's adapters: `./tools/scripts/link-skills.sh claude` (or `cursor`, `copilot`).
+2. Rename the project (root `package.json`, `name:` in `tools/docker/docker-compose.yml`, this README) and set up `tools/docker/.env`.
+3. Fill `organized-skills/backend|frontend` with your domain skills and rerun `link-skills.sh`.
+4. Fill `packages/contracts` (TypeBox schemas) and `packages/ui` (`npx shadcn@latest add "https://animate-ui.com/r/<component>.json"`).
+5. Delete the `.gitkeep` files from folders that now have content and write your context into the `AGENTS.md` files.
 
-1. Generate your AI provider's local adapters: `./tools/scripts/link-skills.sh claude` (or `cursor`, `copilot`).
-2. Rename the project (root `package.json`, `name:` in `tools/docker/docker-compose.yml`, this README).
-3. Copy `tools/docker/.env.example` to `tools/docker/.env` with real credentials.
-4. Fill `organized-skills/backend/` and `organized-skills/frontend/` with the real domain skills and run `tools/scripts/link-skills.sh`.
-5. Fill `packages/contracts` (TypeBox schemas) and `packages/ui` (animate-ui components: `npx shadcn@latest add "https://animate-ui.com/r/<component>.json"`).
-6. Delete the `.gitkeep` files from folders that now have content.
-7. Write the project context into the `AGENTS.md` files (root and per app).
+## Internal packages
 
-## Internal packages (`packages/*`)
-
-**Source-first** pattern: packages export TypeScript source, no build step. Create `packages/<name>` as `@repo/<name>` with `exports` pointing to `./src/index.ts`, consume it with `"@repo/<name>": "workspace:*"`, and that's it: Bun runs TS natively (api) and Vite transpiles it (web). moon infers project dependencies from the `package.json` files.
-
-## Tooling notes
-
-- Lint/format run with oxc (`oxlint`/`oxfmt`) using the config in `packages/config/oxc/`.
-- Formatter ignores live in `.oxfmtignore` (passed explicitly via `--ignore-path` together with `.gitignore` in the root `package.json` scripts). The `ignorePatterns` key inside `oxfmt.json` has no effect in oxfmt — that's why the dedicated ignore file exists.
+Source-first: create `packages/<name>` as `@repo/<name>` with `exports` pointing to `./src/index.ts` and consume it with `workspace:*` — no build step; Bun runs TS natively, Vite transpiles it, and moon infers the project graph from `package.json`.
 
 ## Credits
 
-This template started from [JasserRomero/full-stack-monorepo-elysia-react](https://github.com/JasserRomero/full-stack-monorepo-elysia-react) as the base for the Elysia ↔ React integration, restructured towards moonrepo v2 + modular architecture. The design/animation skills come from [emilkowalski/skills](https://github.com/emilkowalski/skills) and the moon skill is adapted from [hyperb1iss/moonrepo-skill](https://github.com/hyperb1iss/moonrepo-skill).
+Design/animation skills from [emilkowalski/skills](https://github.com/emilkowalski/skills); the moon skill is adapted from [hyperb1iss/moonrepo-skill](https://github.com/hyperb1iss/moonrepo-skill).
