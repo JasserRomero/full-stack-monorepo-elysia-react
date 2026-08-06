@@ -2,6 +2,7 @@ language: typescript
 layer: application
 stack: backend
 
+# typecheck and docker-build are inherited from .moon/tasks/*.yml
 tasks:
   dev:
     command: bun run --watch src/index.ts
@@ -14,9 +15,3 @@ tasks:
       - tsconfig.json
     outputs:
       - dist
-
-  typecheck:
-    command: tsc --noEmit
-    inputs:
-      - src/**/*
-      - tsconfig.json

@@ -1,0 +1,6 @@
+{
+  "name": "@repo/config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared tooling config: TypeScript presets (typescript/), oxlint/oxfmt (oxc/). No exports map on purpose: tsconfig `extends` resolves subpaths by directory lookup."
+}

@@ -1,0 +1,34 @@
+name: full-stack-monorepo
+
+# Usage (from the repo root):
+#   cp tools/docker/.env.example tools/docker/.env   # then edit credentials
+#   docker compose -f tools/docker/docker-compose.yml up -d
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false # compose still validates without a local .env; the image itself requires POSTGRES_PASSWORD at runtime
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 image change: the data volume is /var/lib/postgresql
+      # (no longer /var/lib/postgresql/data as in <= 17).
+      - postgres-data:/var/lib/postgresql
+      # .sql/.sh scripts here run once on first initialization, in alphabetical order.
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # $$ defers interpolation to the container shell (uses the env_file values).
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    # Production tuning — defaults are sensible for dev; see tools/docker/README.md before changing:
+    #   shared_buffers  (default 128MB): ~25% of available RAM on a dedicated DB host,
+    #     e.g. command: ["-c", "shared_buffers=2GB"]
+    #   max_connections (default 100): raise only behind a connection pooler (the API uses one pool).
+
+volumes:
+  postgres-data:

@@ -1,0 +1,10 @@
+.git
+node_modules
+**/node_modules
+**/dist
+.moon/cache
+.moon/docker
+tools/docker/.env
+.env
+*.log
+coverage

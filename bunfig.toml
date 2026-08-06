@@ -1,9 +1,22 @@
-# Read https://bun.com/docs/runtime/bunfig 
+# Bun configuration for this template.
 
 [install]
-# Exact version packages
+# Pin exact versions in package.json (no ^/~ ranges).
 exact = true
 # Only install package versions published at least 3 days ago
-minimumReleaseAge = 259200
-# Exclude trusted packages from the age gate
-minimumReleaseAgeExcludes = ["@types/node", "@types/bun", "typescript"]
+# (supply-chain protection: compromised releases are usually detected and yanked within days).
+minimumReleaseAge = 259200 # 3 days in seconds
+# Conscious opt-out list: packages the team explicitly excludes from the release-age gate
+# (trusted first-party tooling, type packages). Review carefully before adding ANYTHING here —
+# every entry weakens the supply-chain protection above.
+minimumReleaseAgeExcludes = ["@types/bun", "typescript"]
+# Isolated, symlink-based node_modules (pnpm-style): no phantom dependencies.
+linker = "isolated"
+saveTextLockfile = true
+frozenLockfile = false # true in CI, see tools/scripts
+
+[install.cache]
+disable = false
+
+[run]
+shell = "system"

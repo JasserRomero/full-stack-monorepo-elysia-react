@@ -2,6 +2,7 @@ language: typescript
 layer: application
 stack: frontend
 
+# typecheck and docker-build are inherited from .moon/tasks/*.yml
 tasks:
   dev:
     command: vite dev
@@ -17,9 +18,11 @@ tasks:
     outputs:
       - dist
 
+  # web-only: vite.config.ts is part of the typecheck surface
   typecheck:
     command: tsc --noEmit
     inputs:
       - src/**/*
       - vite.config.ts
       - tsconfig.json
+      - "/packages/config/typescript/*.json"

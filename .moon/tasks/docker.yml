@@ -1,0 +1,13 @@
+# Inherited Docker tasks (moon v2 global tasks).
+# Only application-layer projects (apps/*) have a Dockerfile.
+inheritedBy:
+  layers: ["application"]
+
+tasks:
+  docker-build:
+    # Build context is the workspace root — the Dockerfiles need the whole workspace.
+    script: "docker build -f $projectRoot/Dockerfile -t $project $workspaceRoot"
+    preset: "utility"
+    options:
+      cache: false
+      runInCI: false

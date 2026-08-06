@@ -1,0 +1,9 @@
+# Ignore file for oxfmt, passed explicitly via --ignore-path in the root
+# package.json scripts (together with .gitignore). Note: the `ignorePatterns`
+# key inside oxfmt.json has no effect — verified empirically.
+# Generated or third-party files that must never be formatted:
+apps/web/src/routeTree.gen.ts
+organized-skills/
+.agents/
+.claude/
+.atl/

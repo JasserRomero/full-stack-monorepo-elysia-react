@@ -1,1 +1,1 @@
-<-- Write this your project context >
+AGENTS.md

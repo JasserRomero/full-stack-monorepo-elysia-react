@@ -1,4 +1,4 @@
 {
-  "extends": "@repo/ts-config/bun.json",
+  "extends": "@repo/config/typescript/bun.json",
   "include": ["src"]
 }

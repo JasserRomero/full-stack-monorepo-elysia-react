@@ -1,65 +1,97 @@
 # full-stack-monorepo-elysia-react
 
-Monorepo full-stack con [Bun](https://bun.sh) como runtime/package manager y [moon](https://moonrepo.dev) como orquestador de tareas.
+> Documentación en español: [README_ES.md](./README_ES.md)
 
-## Estructura
+**AI-provider-agnostic** full-stack monorepo template: works the same with Claude Code, Cursor, Codex or Copilot via [`AGENTS.md`](AGENTS.md). It is a starting point, not a final app: the infrastructure comes solved (Elysia ↔ React with end-to-end typing, moon, Docker, Postgres) and everything that depends on each project's domain is left as a placeholder.
 
+Stack: [Bun](https://bun.sh) · [moon v2](https://moonrepo.dev) · [Elysia](https://elysiajs.com) + [Eden Treaty](https://elysiajs.com/eden/overview) · React 19 + Vite · TanStack Router/Query · Tailwind CSS 4 + [animate-ui](https://animate-ui.com) · Docker + PostgreSQL 18.
+
+## Structure
+
+| Folder               | What it is                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`           | Frontend: React + Vite + TanStack Router/Query + Tailwind, Eden Treaty client in `src/lib/api.ts`                               |
+| `apps/api`           | Backend: Elysia on Bun; `src/app.ts` defines the app and exports the `App` type (the Eden contract)                             |
+| `packages/config`    | Shared config: TypeScript presets and oxlint/oxfmt                                                                              |
+| `packages/contracts` | _Placeholder_ (`.gitkeep`): shared front↔back TypeBox schemas                                                                   |
+| `packages/ui`        | _Placeholder_ (`.gitkeep`): shared design system (animate-ui components)                                                        |
+| `tools/docker`       | docker-compose (Postgres 18), `.env.example`, moon↔Docker guide; `postgres/init/` is a _placeholder_ for initial `.sql` scripts |
+| `tools/scripts`      | Repo utilities (`link-skills.sh`)                                                                                               |
+| `organized-skills`   | Agent skills grouped by domain; `backend/`, `frontend/` and `shared/` are _placeholders_                                        |
+| `.agents`            | Team conventions + flat symlinks to the skills                                                                                  |
+| `.moon`              | moon v2 workspace (`workspace.yml`, `toolchains.yml`, inherited tasks in `tasks/`)                                              |
+
+## Local environment
+
+```bash
+bun install                                              # whole workspace
+cp tools/docker/.env.example tools/docker/.env           # Postgres credentials
+docker compose -f tools/docker/docker-compose.yml up -d  # PostgreSQL 18
+moon run :dev                                            # api on :3000, web on :5173
 ```
-apps/
-  web/          # React 19 + Vite + TanStack Router (file-based routing)
-  api/          # Elysia (Bun)
-packages/
-  ts-config/    # tsconfigs compartidos: base.json, bun.json, react.json
-  oxc/          # config compartida de oxlint (lint) y oxfmt (format)
-tools/
-  docker-compose.dev.yml   # infraestructura de desarrollo (DB, colas, etc.)
-.moon/
-  workspace.yml    # grafo de proyectos (apps/*, packages/*)
-  toolchains.yml   # toolchain bun + javascript
+
+The web app proxies `/api/*` → `:3000`; the Eden Treaty client (`apps/web/src/lib/api.ts`) goes through that proxy, so there is no CORS in dev. Full verification: `moon check --all`.
+
+## End-to-end typing (Eden Treaty)
+
+`apps/api/src/app.ts` defines the routes and exports `type App` (without `.listen()`, so importing it never boots a server). The web app consumes it type-only:
+
+```ts
+import { treaty } from "@elysiajs/eden";
+import type { App } from "api/app";
+
+export const api = treaty<App>(`${window.location.origin}/api`);
 ```
 
-## Scripts
+Any route change in the API is reflected in the client type: if `moon run web:typecheck` breaks after touching the API, that change is breaking.
 
-| Script                 | Qué hace                                        |
-| ---------------------- | ----------------------------------------------- |
-| `bun run dev`          | Levanta todas las apps en dev (`moon run :dev`) |
-| `bun run build`        | Build de todo (`moon run :build`)               |
-| `bun run dev:web`      | Solo la web (`moon run web:dev`)                |
-| `bun run dev:api`      | Solo la api (`moon run api:dev`)                |
-| `bun run typecheck`    | `tsc --noEmit` en todos los proyectos           |
-| `bun run lint`         | oxlint con la config de `packages/oxc`          |
-| `bun run format`       | oxfmt con la config de `packages/oxc`           |
-| `bun run format:check` | Verifica formato sin escribir                   |
+## AGENTS.md + skills
 
-En dev, la web (`:5173`) proxea `/api/*` hacia la API de Elysia (`:3000`).
+- [`AGENTS.md`](AGENTS.md) (root) is the single source of agent rules. Each app has its own `AGENTS.md` with specific rules.
+- Skills live in `organized-skills/<domain>/<skill>/SKILL.md` (source of truth, grouped for humans) and are exposed flat in `.agents/skills/` (symlinks into `organized-skills/`, committed), because most tools only scan the first level. The layer is generated by `tools/scripts/link-skills.sh` — **never edit it by hand**.
+- **Windows note**: the symlinks require `git config core.symlinks true` and symlink permissions (Developer Mode or admin) for the checkout to work.
+- **To add a domain skill** when using this template for a real project: create `organized-skills/backend/my-skill/SKILL.md` (or the domain that fits) and run `tools/scripts/link-skills.sh` — the script is idempotent.
 
-## Cómo consumir paquetes internos (`packages/*`)
+## Working with your AI provider
 
-Patrón **source-first / internal packages** — los paquetes exportan TypeScript fuente, sin build:
+The repo only commits what is provider-agnostic (`AGENTS.md`, `.agents/`, `organized-skills/`). Everything a specific AI provider needs is **generated locally and gitignored** — after cloning, run the script for your provider:
 
-1. Crea `packages/<nombre>` con nombre `@repo/<nombre>` y apunta `exports` al fuente:
+```bash
+./tools/scripts/link-skills.sh claude    # or: cursor, copilot
+./tools/scripts/link-skills.sh clean     # remove all generated adapters
+```
 
-   ```jsonc
-   // packages/logger/package.json
-   {
-     "name": "@repo/logger",
-     "version": "0.0.0",
-     "private": true,
-     "exports": { ".": "./src/index.ts" },
-   }
-   ```
+| Provider  | Generates                                             | Note                                                                                     |
+| --------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `claude`  | `.claude/skills/` (symlinks) + `CLAUDE.md` if missing | `CLAUDE.md` ships committed: Claude Code does **not** read `AGENTS.md` natively          |
+| `cursor`  | `.cursorrules` → `AGENTS.md`                          | Optional legacy fallback — modern Cursor (≥0.48) reads `AGENTS.md` natively in all modes |
+| `copilot` | `.github/copilot-instructions.md` → `../AGENTS.md`    | Optional fallback — Copilot coding agent and VS Code read `AGENTS.md` natively           |
 
-2. Consúmelo desde una app con el protocolo workspace:
+The exception to the rule: the `CLAUDE.md` symlink **is** committed, because Claude Code is the only major tool that still doesn't read `AGENTS.md` natively (the symlink is Anthropic's officially documented workaround). If that changes, delete it and let `link-skills.sh claude` handle the fallback.
 
-   ```jsonc
-   // apps/api/package.json
-   { "dependencies": { "@repo/logger": "workspace:*" } }
-   ```
+## `minimumReleaseAge` policy
 
-3. `bun install` y listo. Bun ejecuta TS nativamente (api) y Vite lo transpila (web),
-   así que **los paquetes internos nunca se compilan** y los tipos fluyen directo del
-   fuente. Aplica igual para futuros `@repo/ui`, `@repo/db`, `@repo/utils`, etc.
-   Solo agrega un paso de build si algún día publicas el paquete a npm.
+`bunfig.toml` only allows installing versions published **at least 3 days ago**. This is supply-chain attack protection: compromised packages are usually detected and pulled within the first hours. If an install fails because of this, the correct response is to wait — not to lower the value. `minimumReleaseAgeExcludes` is the team's conscious exception list; review it critically before adding anything.
 
-Los paquetes con tareas propias (tests, codegen) pueden declarar un `moon.yml`;
-moon infiere las dependencias entre proyectos desde los `package.json`.
+## First steps after cloning the template
+
+1. Generate your AI provider's local adapters: `./tools/scripts/link-skills.sh claude` (or `cursor`, `copilot`).
+2. Rename the project (root `package.json`, `name:` in `tools/docker/docker-compose.yml`, this README).
+3. Copy `tools/docker/.env.example` to `tools/docker/.env` with real credentials.
+4. Fill `organized-skills/backend/` and `organized-skills/frontend/` with the real domain skills and run `tools/scripts/link-skills.sh`.
+5. Fill `packages/contracts` (TypeBox schemas) and `packages/ui` (animate-ui components: `npx shadcn@latest add "https://animate-ui.com/r/<component>.json"`).
+6. Delete the `.gitkeep` files from folders that now have content.
+7. Write the project context into the `AGENTS.md` files (root and per app).
+
+## Internal packages (`packages/*`)
+
+**Source-first** pattern: packages export TypeScript source, no build step. Create `packages/<name>` as `@repo/<name>` with `exports` pointing to `./src/index.ts`, consume it with `"@repo/<name>": "workspace:*"`, and that's it: Bun runs TS natively (api) and Vite transpiles it (web). moon infers project dependencies from the `package.json` files.
+
+## Tooling notes
+
+- Lint/format run with oxc (`oxlint`/`oxfmt`) using the config in `packages/config/oxc/`.
+- Formatter ignores live in `.oxfmtignore` (passed explicitly via `--ignore-path` together with `.gitignore` in the root `package.json` scripts). The `ignorePatterns` key inside `oxfmt.json` has no effect in oxfmt — that's why the dedicated ignore file exists.
+
+## Credits
+
+This template started from [JasserRomero/full-stack-monorepo-elysia-react](https://github.com/JasserRomero/full-stack-monorepo-elysia-react) as the base for the Elysia ↔ React integration, restructured towards moonrepo v2 + modular architecture. The design/animation skills come from [emilkowalski/skills](https://github.com/emilkowalski/skills) and the moon skill is adapted from [hyperb1iss/moonrepo-skill](https://github.com/hyperb1iss/moonrepo-skill).

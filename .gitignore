@@ -36,3 +36,14 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # moon
 .moon/cache
 .moon/docker
+
+# Provider adapters (generated locally by tools/scripts/link-skills.sh <provider>)
+.claude/
+.cursorrules
+.github/copilot-instructions.md
+
+# Gentle-ai
+.atl
+
+# Session working documents (never committed)
+CONTEXT_HANDOFF.md

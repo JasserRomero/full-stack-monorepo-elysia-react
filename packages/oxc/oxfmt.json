@@ -1,9 +1,0 @@
-{
-  "styles": {
-    "semicolons": "asNeeded",
-    "quotes": "single",
-    "indentWidth": 2,
-    "lineWidth": 100
-  },
-  "ignorePatterns": ["**/dist/**", "**/routeTree.gen.ts"]
-}

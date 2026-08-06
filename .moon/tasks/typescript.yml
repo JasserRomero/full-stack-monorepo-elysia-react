@@ -1,0 +1,18 @@
+# Inherited tasks for TypeScript projects (moon v2 global tasks).
+# Any project whose language is `typescript` gets these automatically
+# (config-only packages like packages/config stay excluded).
+inheritedBy:
+  language: "typescript"
+
+fileGroups:
+  sources:
+    - "src/**/*"
+
+tasks:
+  typecheck:
+    command: "tsc --noEmit"
+    inputs:
+      - "@group(sources)"
+      - "tsconfig.json"
+      # Shared TS presets: a change there re-typechecks every project.
+      - "/packages/config/typescript/*.json"

@@ -1,4 +1,4 @@
 {
-  "extends": "@repo/ts-config/react.json",
+  "extends": "@repo/config/typescript/react.json",
   "include": ["src", "vite.config.ts"]
 }
